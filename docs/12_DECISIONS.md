@@ -1,5 +1,13 @@
 # Decision Log
 
+## ADR-028: pandasの将来互換APIを使う
+
+- 日付: 2026-12-06
+- 状態: Accepted
+- 背景: pandas更新後、存在しない列ラベルへの`.at`代入が将来エラーになる警告と、`dayofweek`の削除予定警告がテストに多数出ていた。
+- Decision: DataFrameの列追加代入は`.loc`を使い、Timestamp/DatetimeIndexの曜日は`day_of_week`で参照する。警告を起こした履歴処理と曜日フィルターに回帰テストを追加する。
+- Boundary: 候補抽出・スコア・価格や日付の意味・データ取得・人手レビュー・注文の安全境界は変えない。
+
 ## ADR-027: Walk-Forwardの実行前に必要履歴を案内し、価格要求期間を広げる
 
 - 日付: 2026-10-19

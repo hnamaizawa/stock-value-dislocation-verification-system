@@ -15,6 +15,7 @@ from value_dislocation.data.jquants import (
     normalize_financials,
     normalize_prices,
     normalize_topix,
+    _iter_request_dates,
 )
 from value_dislocation.data.search import load_curated_latest, search_companies, stock_detail
 from value_dislocation.data.snapshot import read_manifest
@@ -57,6 +58,11 @@ def test_jquants_normalizers_use_actual_v2_columns():
     assert bool(financials.loc[0, "is_full_year_actual"])
 
 
+def test_request_dates_skip_weekends_using_pandas_day_of_week():
+    dates = _iter_request_dates("2026-05-08", "2026-05-11", skip_weekends=True)
+    assert [day.day_of_week for day in dates] == [4, 0]
+
+
 class FakeJQuantsClient:
     def get_list(self, date_yyyymmdd: str = ""):
         return pd.DataFrame(
@@ -68,7 +74,7 @@ class FakeJQuantsClient:
 
     def get_eq_bars_daily(self, *, date_yyyymmdd: str):
         day = pd.Timestamp(date_yyyymmdd)
-        if day.dayofweek >= 5:
+        if day.day_of_week >= 5:
             return pd.DataFrame()
         close = 3000.0 - (day - pd.Timestamp("2026-07-01")).days * 2.5
         return pd.DataFrame(
@@ -256,7 +262,7 @@ class CoverageLimitedClient(FakeJQuantsClient):
         if not self.coverage_start <= date_yyyymmdd <= self.coverage_end:
             raise SubscriptionRangeError(self.coverage_start, self.coverage_end)
         day = pd.Timestamp(date_yyyymmdd)
-        if day.dayofweek >= 5:
+        if day.day_of_week >= 5:
             return pd.DataFrame()
         return pd.DataFrame(
             {

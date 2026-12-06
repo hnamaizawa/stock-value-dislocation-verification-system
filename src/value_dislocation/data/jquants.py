@@ -281,7 +281,7 @@ def _call_with_rate_limit(
 def _iter_request_dates(start: str, end: str, *, skip_weekends: bool) -> list[pd.Timestamp]:
     dates = pd.date_range(start, end, freq="D")
     if skip_weekends:
-        dates = dates[dates.dayofweek < 5]
+        dates = dates[dates.day_of_week < 5]
     return list(dates)
 
 

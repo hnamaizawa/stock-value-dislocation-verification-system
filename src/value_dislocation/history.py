@@ -806,8 +806,8 @@ def enrich_star_events_with_market_histories(star_events: pd.DataFrame, historie
                 continue
             row = h.iloc[position]
             out.at[idx, f"return_{horizon}d"] = float(row["close"] / float(entry) - 1.0)
-            out.at[idx, f"actual_days_{horizon}d"] = int((pd.Timestamp(row["date"]) - start).days)
-        out.at[idx, "outcome_horizon_basis"] = STAR_OUTCOME_HORIZON_BASIS
+            out.loc[idx, f"actual_days_{horizon}d"] = int((pd.Timestamp(row["date"]) - start).days)
+        out.loc[idx, "outcome_horizon_basis"] = STAR_OUTCOME_HORIZON_BASIS
     return out
 
 

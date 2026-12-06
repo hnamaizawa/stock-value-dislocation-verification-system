@@ -1,3 +1,9 @@
+## v0.6.88
+
+- pandasの列追加を伴うDataFrame代入を`.loc`へ変更し、将来のKeyError化を避ける。
+- `Timestamp` / `DatetimeIndex`の非推奨な`dayofweek`参照を`day_of_week`へ更新。
+- 回帰テストを追加。候補抽出、分析結果、外部取得、安全境界は変更しない。
+
 ## v0.6.87
 
 - 相場環境別Walk-Forward表に、候補平均・類似非選択平均・選択効果と95%範囲を並べたグラフを追加。

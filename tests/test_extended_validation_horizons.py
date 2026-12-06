@@ -1,4 +1,5 @@
 from datetime import timedelta
+import warnings
 
 import pandas as pd
 
@@ -47,7 +48,10 @@ def test_star_outcomes_use_nth_trading_session_like_walk_forward():
     event = pd.DataFrame([{
         "code": "72030", "star_date": start.date().isoformat(), "entry_price": 100.0,
     }])
-    enriched = enrich_star_events_with_market_histories(event, {"72030": prices}, horizons=(10, 20))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        enriched = enrich_star_events_with_market_histories(event, {"72030": prices}, horizons=(10, 20))
+    assert not any("Setting a value on a DataFrame via .at" in str(item.message) for item in caught)
     row = enriched.iloc[0]
     assert row["return_10d"] == (prices.iloc[10]["close"] / 100.0) - 1.0
     assert row["return_20d"] == (prices.iloc[20]["close"] / 100.0) - 1.0
