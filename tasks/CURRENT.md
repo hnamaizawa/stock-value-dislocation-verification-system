@@ -1,3 +1,11 @@
+## v0.6.88 pandas非推奨警告の解消（完了）
+
+- [x] 履歴実績の新規列追加を伴う`.at`代入を`.loc`へ変更。
+- [x] `Timestamp` / `DatetimeIndex`の曜日参照を`day_of_week`へ変更。
+- [x] 履歴列代入と週末除外の回帰テストを追加。
+- [x] GitHub Actionsでpytest 258件・Harnessを確認（すべて成功）。
+- [x] 候補選定・分析結果・外部取得・安全境界を変更しない。
+
 ## v0.6.83 NumPy日時単位のDeprecationWarningを解消（完了）
 
 - [x] NumPyの欠損日時を `datetime64[ns]` として初期化する。
