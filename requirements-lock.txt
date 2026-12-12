@@ -4,7 +4,7 @@
 #
 #    pip-compile --extra=dashboard --extra=dev --output-file=requirements-lock.txt --strip-extras pyproject.toml
 #
-altair==6.3.0
+altair==6.4.0
     # via streamlit
 annotated-doc==0.0.7
     # via typer
@@ -38,17 +38,17 @@ click==8.5.1
     # via
     #   streamlit
     #   uvicorn
-curl-cffi==0.17.0
+curl-cffi==0.17.1
     # via yfinance
 cyclonedx-python-lib==11.14.0
     # via pip-audit
 defusedxml==0.7.1
     # via py-serializable
-filelock==4.3.2
+filelock==4.4.1
     # via cachecontrol
 h11==0.16.0
     # via uvicorn
-idna==3.20
+idna==3.21
     # via
     #   anyio
     #   requests
@@ -80,7 +80,7 @@ msgpack==1.2.4
     # via cachecontrol
 multitasking==0.0.13
     # via yfinance
-narwhals==2.30.0
+narwhals==2.31.0
     # via
     #   altair
     #   plotly
@@ -120,7 +120,7 @@ pip-audit==2.10.1
     # via stock-value-dislocation-verification-system (pyproject.toml)
 pip-requirements-parser==32.0.1
     # via pip-audit
-platformdirs==4.14.9
+platformdirs==4.14.10
     # via
     #   pip-audit
     #   yfinance
@@ -154,7 +154,7 @@ pyparsing==3.3.3
     # via pip-requirements-parser
 pytest==9.2.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
-python-dateutil==3.0.0
+python-dateutil==4.0.0
     # via
     #   pandas
     #   stock-value-dislocation-verification-system (pyproject.toml)
@@ -229,7 +229,7 @@ tzdata==2026.6
     # via pandas
 urllib3==2.8.0
     # via requests
-uvicorn==0.55.0
+uvicorn==0.56.0
     # via streamlit
 watchdog==7.1.1
     # via streamlit
