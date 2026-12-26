@@ -4,7 +4,7 @@
 #
 #    pip-compile --extra=dashboard --extra=dev --output-file=requirements-lock.txt --strip-extras pyproject.toml
 #
-altair==6.3.0
+altair==6.4.0
     # via streamlit
 annotated-doc==0.0.7
     # via typer
@@ -38,17 +38,17 @@ click==8.5.1
     # via
     #   streamlit
     #   uvicorn
-curl-cffi==0.17.0
+curl-cffi==0.17.1
     # via yfinance
 cyclonedx-python-lib==11.14.0
     # via pip-audit
 defusedxml==0.7.1
     # via py-serializable
-filelock==4.3.2
+filelock==4.7.0
     # via cachecontrol
 h11==0.16.0
     # via uvicorn
-idna==3.20
+idna==3.22
     # via
     #   anyio
     #   requests
@@ -70,7 +70,7 @@ license-expression==30.4.4
     # via cyclonedx-python-lib
 lxml==6.2.1
     # via yfinance
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
     # via rich
 markupsafe==3.0.4
     # via jinja2
@@ -80,7 +80,7 @@ msgpack==1.2.4
     # via cachecontrol
 multitasking==0.0.13
     # via yfinance
-narwhals==2.30.0
+narwhals==2.31.0
     # via
     #   altair
     #   plotly
@@ -108,7 +108,7 @@ pandas==3.1.2
     #   stock-value-dislocation-verification-system (pyproject.toml)
     #   streamlit
     #   yfinance
-peewee==4.5.3
+peewee==4.5.4
     # via yfinance
 pillow==13.0.0
     # via
@@ -120,7 +120,7 @@ pip-audit==2.10.1
     # via stock-value-dislocation-verification-system (pyproject.toml)
 pip-requirements-parser==32.0.1
     # via pip-audit
-platformdirs==4.14.9
+platformdirs==4.16.0
     # via
     #   pip-audit
     #   yfinance
@@ -128,13 +128,13 @@ plotly==7.2.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
 pluggy==1.7.0
     # via pytest
-protobuf==7.36.2
+protobuf==7.37.1
     # via
     #   streamlit
     #   yfinance
 py-serializable==2.2.0
     # via cyclonedx-python-lib
-pyarrow==26.0.1
+pyarrow==27.0.0
     # via
     #   stock-value-dislocation-verification-system (pyproject.toml)
     #   streamlit
@@ -144,29 +144,29 @@ pydantic==2.14.4
     # via stock-value-dislocation-verification-system (pyproject.toml)
 pydantic-core==2.50.5
     # via pydantic
-pydeck==0.9.3
+pydeck==0.9.4
     # via streamlit
-pygments==2.21.0
+pygments==2.21.1
     # via
     #   pytest
     #   rich
-pyparsing==3.3.3
+pyparsing==3.3.4
     # via pip-requirements-parser
 pytest==9.2.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
-python-dateutil==3.0.0
+python-dateutil==4.0.0
     # via
     #   pandas
     #   stock-value-dislocation-verification-system (pyproject.toml)
 python-dotenv==1.2.4
     # via stock-value-dislocation-verification-system (pyproject.toml)
-python-multipart==0.0.34
+python-multipart==0.0.37
     # via streamlit
 pytz==2026.6
     # via
     #   pandas
     #   yfinance
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via stock-value-dislocation-verification-system (pyproject.toml)
 referencing==0.37.0
     # via
@@ -188,7 +188,7 @@ rpds-py==2026.9.1
     # via
     #   jsonschema
     #   referencing
-ruff==0.17.6
+ruff==0.17.8
     # via stock-value-dislocation-verification-system (pyproject.toml)
 shellingham==1.5.4
     # via typer
@@ -196,11 +196,11 @@ six==1.17.0
     # via python-dateutil
 sortedcontainers==2.4.0
     # via cyclonedx-python-lib
-soupsieve==4.1.4
+soupsieve==4.1.6
     # via beautifulsoup4
-starlette==1.10.0
+starlette==1.11.2
     # via streamlit
-streamlit==1.68.0
+streamlit==1.69.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
 tenacity==8.5.0
     # via jquants-api-client
@@ -208,7 +208,7 @@ tomli==2.5.0
     # via pip-audit
 tomli-w==1.2.0
     # via pip-audit
-typer==0.29.3
+typer==0.29.5
     # via stock-value-dislocation-verification-system (pyproject.toml)
 typing-extensions==4.16.0
     # via
@@ -227,9 +227,9 @@ typing-inspection==0.4.5
     # via pydantic
 tzdata==2026.6
     # via pandas
-urllib3==2.8.0
+urllib3==2.8.1
     # via requests
-uvicorn==0.55.0
+uvicorn==0.58.0
     # via streamlit
 watchdog==7.1.1
     # via streamlit
@@ -237,7 +237,7 @@ websockets==17.4
     # via
     #   streamlit
     #   yfinance
-yfinance==1.8.0
+yfinance==1.9.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
 
 # The following packages are considered to be unsafe in a requirements file:
