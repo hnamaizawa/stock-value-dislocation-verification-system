@@ -1,5 +1,9 @@
 ## v0.6.88
 
+## v0.6.89
+
+比較銘柄の内訳、中央値、上位5件除外平均、TOPIX・業種比較をWalk-Forwardに追加。
+
 - pandasの列追加を伴うDataFrame代入を`.loc`へ変更し、将来のKeyError化を避ける。
 - `Timestamp` / `DatetimeIndex`の非推奨な`dayofweek`参照を`day_of_week`へ更新。
 - 回帰テストを追加。候補抽出、分析結果、外部取得、安全境界は変更しない。

@@ -81,6 +81,7 @@ from value_dislocation.validation import (
     attribution_outcome_summary,
     supported_walk_forward_horizons,
     walk_forward_cohort_summary,
+    walk_forward_selection_diagnostics,
     walk_forward_entry_timing_summary,
     walk_forward_external_attribution_comparison,
     walk_forward_dislocation_score_comparison,
@@ -3316,6 +3317,36 @@ def _render_history_walk_forward() -> None:
         "同じ候補を、全候補・以前の◎☆条件・株価の反転も確認した◎☆の3段階で比べます。平均は全体の平均、中央値は真ん中の値、プラス率は値上がりした割合です。"
         "5%以上下落率は大きく下がった割合です。件数が少ないと結果が偏りやすいので、件数も一緒に確認してください。"
     )
+
+    if st.checkbox(
+        "候補と類似非選択の差を詳しく診断", value=False, key="wf_selection_diagnostics",
+        help="中央値、急騰銘柄への偏り、比較銘柄の内訳、市場・業種との差を表示します。",
+    ):
+        diagnostic = walk_forward_selection_diagnostics(events, horizon_days=int(comparison_horizon))
+        st.markdown("#### 平均を押し上げた銘柄と比較先の診断")
+        shown = diagnostic["summary"].copy()
+        for col in ["平均", "中央値", "プラス率", "上位5件を除く平均"]:
+            shown[col] = pd.to_numeric(shown[col], errors="coerce") * 100
+        _analysis_dataframe(shown, width="stretch", hide_index=True)
+        st.caption("単位は%。類似非選択は候補ごとの比較銘柄の平均です。上位5件を除く平均は偏りを見る参考値で、5件以下なら表示しません。")
+        concentration = diagnostic["concentration"]
+        if not concentration.empty:
+            shown = concentration.copy()
+            shown["平均実績"] = pd.to_numeric(shown["平均実績"], errors="coerce") * 100
+            _analysis_dataframe(shown, width="stretch", hide_index=True)
+            st.caption("比較銘柄の使用回数です。同じ銘柄が繰り返し使われているか確認できます。")
+        details = diagnostic["controls"]
+        if not details.empty:
+            shown = details.copy()
+            shown["実績"] = pd.to_numeric(shown["実績"], errors="coerce") * 100
+            with st.expander("比較銘柄と選定範囲の内訳"):
+                _analysis_dataframe(shown, width="stretch", hide_index=True)
+                _analysis_dataframe(shown.groupby("比較範囲", dropna=False).size().reset_index(name="件数"), width="stretch", hide_index=True)
+        shown = diagnostic["benchmarks"].copy()
+        for col in ["候補平均", "比較先平均", "差"]:
+            shown[col] = pd.to_numeric(shown[col], errors="coerce") * 100
+        _analysis_dataframe(shown, width="stretch", hide_index=True)
+        st.caption("TOPIXは正式指数を優先し、代理ETFの場合もあります。業種は選定日時点の同業銘柄の実績中央値（5銘柄以上）です。比較先がない場合は空欄です。差の単位はポイントです。")
 
     timing = walk_forward_entry_timing_summary(
         events, horizon_days=int(comparison_horizon), reversal_only=True
