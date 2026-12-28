@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Callable, Iterable
 from copy import deepcopy
@@ -649,6 +650,7 @@ def walk_forward_validation(
                 "legacy_star_eligible": bool(intuitive.get("legacy_star", False)),
                 "reversal_star_eligible": bool(intuitive.get("reversal_star", False)),
                 "star_rule_version": intuitive.get("star_rule_version", ""),
+                "star_diagnostics": json.dumps(intuitive.get("star_diagnostics", {}), ensure_ascii=False),
                 "trend_score": trend.get("trend_score"),
                 **cohort_audit,
             }
@@ -681,7 +683,6 @@ def walk_forward_validation(
                     float(selected_return) - c_mean if selected_return is not None and c_mean is not None else None
                 )
                 event[f"control_completed_{horizon}d"] = len(control_returns)
-                import json
                 event[f"control_details_{horizon}d"] = json.dumps(control_details, ensure_ascii=False)
                 source = str(row.get("benchmark_source", ""))
                 benchmark_index = benchmark_indexes.get(source)
@@ -913,6 +914,56 @@ def walk_forward_cohort_summary(events: pd.DataFrame, *, horizon_days: int = 30)
     return pd.DataFrame(rows)
 
 
+def walk_forward_star_diagnostics(events: pd.DataFrame) -> dict:
+    """Audit badge gates on first episodes; old results without audit stay unknown."""
+    episodes = _episode_first_occurrences(events)
+    audits = []
+    for raw in episodes.get("star_diagnostics", pd.Series(index=episodes.index, dtype=object)):
+        try:
+            value = json.loads(raw) if isinstance(raw, str) else None
+        except (ValueError, TypeError):
+            value = None
+        audits.append(value if isinstance(value, dict) and
+                      all(k in value for k in ("quality_clear", "legacy_clear", "reversal_clear",
+                                                "decision_clear", "score_clear", "trend_clear",
+                                                "reversal_checks")) else None)
+    known = [a for a in audits if a is not None]
+    stages = [
+        ("定量候補", lambda a: True),
+        ("基本・財務条件と全項目の失敗なし", lambda a: a["quality_clear"]),
+        ("さらに判断・スコア・トレンド条件", lambda a: a["legacy_clear"]),
+        ("さらに反転確認", lambda a: a["reversal_clear"]),
+    ]
+    funnel = pd.DataFrame([{"判定段階": label, "通過エピソード数": sum(bool(fn(a)) for a in known)}
+                           for label, fn in stages])
+    labels = {
+        "trend_score_at_least_5": "トレンド点数が5未満",
+        "return_20d_nonnegative": "直近20日の騰落が0%以上と確認できない",
+        "price_above_sma20": "株価が20日平均を上回ると確認できない",
+        "sma20_rising": "20日平均が上向きと確認できない",
+        "sma20_above_sma50": "20日平均が50日平均を上回ると確認できない",
+    }
+    reasons: Counter[str] = Counter()
+    for a in known:
+        if a["legacy_clear"]:
+            checks = a["reversal_checks"] if isinstance(a["reversal_checks"], dict) else {}
+            for key, label in labels.items():
+                if not checks.get(key, False):
+                    reasons[label] += 1
+        else:
+            if not a["decision_clear"]:
+                reasons["判断が「条件付きで検討」に届かない"] += 1
+            if not a["score_clear"]:
+                reasons["判断スコアが85未満"] += 1
+            if not a["trend_clear"]:
+                reasons["トレンド点数が2未満"] += 1
+            reasons.update(set(a.get("quality_blockers", []) + a.get("failure_labels", [])))
+    return {"funnel": funnel, "reasons": pd.DataFrame(
+        [{"未達理由": key, "件数": count} for key, count in reasons.most_common()],
+        columns=["未達理由", "件数"]),
+        "unknown": len(audits) - len(known)}
+
+
 def walk_forward_entry_timing_summary(
     events: pd.DataFrame, *, horizon_days: int = 30, reversal_only: bool = True,
 ) -> pd.DataFrame:
@@ -1086,5 +1137,15 @@ def walk_forward_selection_diagnostics(events: pd.DataFrame, *, horizon_days: in
         benchmarks.append({"比較先": label, "比較件数": int(valid.sum()),
                            "候補平均": stock.mean(), "比較先平均": base.mean(),
                            "差": (stock - base).mean()})
+    top_controls = pd.DataFrame()
+    if not detail_frame.empty:
+        valid_details = detail_frame.copy()
+        valid_details["実績"] = pd.to_numeric(valid_details["実績"], errors="coerce")
+        valid_details = valid_details.loc[valid_details["実績"].notna()]
+        top_controls = valid_details.sort_values("実績", ascending=False, kind="stable").head(5).copy()
+        if not top_controls.empty:
+            counts = concentration.set_index("比較コード")["使用回数"]
+            top_controls["使用回数"] = top_controls["比較コード"].map(counts)
     return {"summary": pd.DataFrame(rows), "controls": detail_frame,
-            "concentration": concentration, "benchmarks": pd.DataFrame(benchmarks)}
+            "concentration": concentration, "benchmarks": pd.DataFrame(benchmarks),
+            "top_controls": top_controls}

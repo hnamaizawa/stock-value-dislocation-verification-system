@@ -205,6 +205,29 @@ def build_intuitive_signal(readiness: dict[str, Any], trend_transition: dict[str
     }
     reversal_star = bool(legacy_star and all(reversal_checks.values()))
 
+    # Audit the same gates used above; these values never alter eligibility.
+    quality_blockers = [
+        f"{item.get('label', item.get('key', ''))}（{item.get('status', '')}）"
+        for item in core_checks if item.get("status") != "pass"
+    ] + [
+        f"{item.get('label', item.get('key', ''))}（{item.get('status', '')}）"
+        for item in structural_checks if item.get("status") not in {"pass", "unknown"}
+    ]
+    if not core_checks:
+        quality_blockers.append("基本項目の判定なし")
+    star_diagnostics = {
+        "quality_clear": bool(core_clear and not has_failure),
+        "legacy_clear": legacy_star,
+        "reversal_clear": reversal_star,
+        "quality_blockers": quality_blockers,
+        "failure_labels": [str(item.get("label", item.get("key", "")))
+                           for item in checks if item.get("status") == "fail"],
+        "decision_clear": level == "consider",
+        "score_clear": score >= 85,
+        "trend_clear": current_score >= 2,
+        "reversal_checks": reversal_checks,
+    }
+
     reversal_missing_labels = {
         "trend_score_at_least_5": "株価全体の上向きがまだ十分強くない",
         "return_20d_nonnegative": "直近20営業日の株価が下がっている",
@@ -219,6 +242,7 @@ def build_intuitive_signal(readiness: dict[str, Any], trend_transition: dict[str
         "reversal_star": reversal_star,
         "star_rule_version": REVERSAL_STAR_RULE_VERSION,
         "reversal_checks": reversal_checks,
+        "star_diagnostics": star_diagnostics,
     }
 
     if level == "consider" and score >= 75 and (escaped or current_score >= 2):
