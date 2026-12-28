@@ -81,6 +81,7 @@ from value_dislocation.validation import (
     attribution_outcome_summary,
     supported_walk_forward_horizons,
     walk_forward_cohort_summary,
+    walk_forward_star_diagnostics,
     walk_forward_selection_diagnostics,
     walk_forward_entry_timing_summary,
     walk_forward_external_attribution_comparison,
@@ -3318,6 +3319,15 @@ def _render_history_walk_forward() -> None:
         "5%以上下落率は大きく下がった割合です。件数が少ないと結果が偏りやすいので、件数も一緒に確認してください。"
     )
 
+    with st.expander("◎☆が選ばれない理由と判定段階の内訳"):
+        star_audit = walk_forward_star_diagnostics(events)
+        if star_audit["unknown"]:
+            st.warning(f"判定理由を記録していない {star_audit['unknown']} エピソードは内訳に含めていません。Walk-Forwardを再実行してください。")
+        _analysis_dataframe(star_audit["funnel"], width="stretch", hide_index=True)
+        if not star_audit["reasons"].empty:
+            _analysis_dataframe(star_audit["reasons"], width="stretch", hide_index=True)
+        st.caption("各銘柄が連続して選ばれた期間の初回で集計します。理由は重複するため、合計は候補数と一致しません。価格や財務の不足で確認できない場合も含みます。")
+
     if st.checkbox(
         "候補と類似非選択の差を詳しく診断", value=False, key="wf_selection_diagnostics",
         help="中央値、急騰銘柄への偏り、比較銘柄の内訳、市場・業種との差を表示します。",
@@ -3335,6 +3345,12 @@ def _render_history_walk_forward() -> None:
             shown["平均実績"] = pd.to_numeric(shown["平均実績"], errors="coerce") * 100
             _analysis_dataframe(shown, width="stretch", hide_index=True)
             st.caption("比較銘柄の使用回数です。同じ銘柄が繰り返し使われているか確認できます。")
+        top_controls = diagnostic["top_controls"].copy()
+        if not top_controls.empty:
+            st.markdown("##### 実績が高かった比較例 上位5件")
+            top_controls["実績"] = pd.to_numeric(top_controls["実績"], errors="coerce") * 100
+            _analysis_dataframe(top_controls, width="stretch", hide_index=True)
+            st.caption("比較銘柄ごとの実績（%）です。同じ銘柄が複数回含まれる場合があります。")
         details = diagnostic["controls"]
         if not details.empty:
             shown = details.copy()

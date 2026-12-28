@@ -26,6 +26,8 @@ def test_diagnostics_use_paired_episodes_and_show_concentrated_controls():
     assert summary.loc["類似非選択", "中央値"] == .3
     assert summary.loc["候補", "比較件数"] == 1
     assert result["concentration"].iloc[0]["使用回数"] == 1
+    assert result["top_controls"].iloc[0]["比較コード"] == "B"
+    assert result["top_controls"].iloc[0]["使用回数"] == 1
     assert np.isclose(result["benchmarks"].iloc[0]["差"], .05)
     assert np.isclose(result["benchmarks"].iloc[1]["差"], -.1)
 
