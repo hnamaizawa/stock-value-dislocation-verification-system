@@ -262,6 +262,49 @@ def _forward_return_indexed(
     return price / float(entry_price) - 1.0, actual_days
 
 
+def _diagnostic_benchmark_indexes(prices: pd.DataFrame) -> dict:
+    """Build dated benchmark series from the same stored prices used for replay."""
+    result = {}
+    if "date" not in prices:
+        return result
+    for source, column in (("official_topix", "topix_close"), ("topix_etf_proxy", "topix_proxy_close")):
+        if column not in prices:
+            continue
+        frame = prices[["date", column]].copy()
+        frame["date"] = pd.to_datetime(frame["date"], errors="coerce").dt.tz_localize(None).dt.normalize()
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        frame = frame.dropna().loc[lambda x: x[column] > 0].drop_duplicates("date").sort_values("date")
+        if not frame.empty:
+            result[source] = (frame["date"].to_numpy(dtype="datetime64[ns]"), frame[column].to_numpy(dtype=float))
+    return result
+
+
+def _diagnostic_entry_price(values, anchor) -> float:
+    if values is None:
+        return float("nan")
+    dates, closes = values
+    day = np.datetime64(pd.Timestamp(anchor).tz_localize(None).normalize(), "ns")
+    pos = int(np.searchsorted(dates, day, side="right")) - 1
+    # Do not carry a stale quote across a missing selection session.
+    return float(closes[pos]) if pos >= 0 and dates[pos] == day else float("nan")
+
+
+def _diagnostic_sector_returns(sector_codes, price_index, as_of, horizons) -> dict:
+    """Equal-weight median of observable sector members; require five outcomes."""
+    result = {}
+    for sector, codes in sector_codes.items():
+        for horizon in horizons:
+            values = []
+            for code in codes:
+                entry = _diagnostic_entry_price(price_index.get(code), as_of)
+                value, _ = _forward_return_indexed(price_index, code, as_of, entry, int(horizon))
+                if value is not None and np.isfinite(value):
+                    values.append(value)
+            if len(values) >= 5:
+                result[(sector, horizon)] = float(np.median(values))
+    return result
+
+
 def _delayed_entry_indexed(
     index: dict[str, tuple[np.ndarray, np.ndarray]],
     code: str,
@@ -495,6 +538,7 @@ def walk_forward_validation(
     if not dates:
         return pd.DataFrame()
     price_index = _price_index(prices)
+    benchmark_indexes = _diagnostic_benchmark_indexes(prices)
     events: list[dict] = []
     total_dates = len(dates)
     last_episode_by_code: dict[str, tuple[int, str, str, int]] = {}
@@ -561,6 +605,11 @@ def walk_forward_validation(
                 "fail_reason_counts": dict(fail_reason_counts),
             })
         point_price_groups = _price_groups(point_prices)
+        sector_codes = {
+            str(sector): list(group["code"].astype(str))
+            for sector, group in point_companies.groupby("sector", dropna=True)
+        } if "sector" in point_companies else {}
+        sector_returns = _diagnostic_sector_returns(sector_codes, price_index, as_of, horizons)
         for _, row in selected.sort_values("code", kind="stable").iterrows():
             code = str(row.get("code", ""))
             prior_episode = last_episode_by_code.get(code)
@@ -608,6 +657,7 @@ def walk_forward_validation(
                 event[f"return_{horizon}d"] = selected_return
                 event[f"actual_days_{horizon}d"] = actual_days
                 control_returns: list[float] = []
+                control_details = []
                 for _, control in controls.iterrows():
                     c_entry = pd.to_numeric(pd.Series([control.get("close")]), errors="coerce").iloc[0]
                     if pd.isna(c_entry):
@@ -615,12 +665,34 @@ def walk_forward_validation(
                     c_return, _ = _forward_return_indexed(price_index, str(control.get("code", "")), as_of, float(c_entry), int(horizon))
                     if c_return is not None:
                         control_returns.append(float(c_return))
+                    match_scope = (
+                        "同業種" if str(control.get("sector", "")) == str(row.get("sector", ""))
+                        else "同じ市場" if str(control.get("market", "")) == str(row.get("market", ""))
+                        else "その他"
+                    )
+                    control_details.append({
+                        "code": str(control.get("code", "")),
+                        "scope": match_scope,
+                        "return": c_return,
+                    })
                 c_mean = float(np.mean(control_returns)) if control_returns else None
                 event[f"control_return_{horizon}d"] = c_mean
                 event[f"selection_edge_{horizon}d"] = (
                     float(selected_return) - c_mean if selected_return is not None and c_mean is not None else None
                 )
                 event[f"control_completed_{horizon}d"] = len(control_returns)
+                import json
+                event[f"control_details_{horizon}d"] = json.dumps(control_details, ensure_ascii=False)
+                source = str(row.get("benchmark_source", ""))
+                benchmark_index = benchmark_indexes.get(source)
+                benchmark_return, _ = _forward_return_indexed(
+                    {"benchmark": benchmark_index} if benchmark_index is not None else {},
+                    "benchmark", as_of,
+                    _diagnostic_entry_price(benchmark_index, as_of), int(horizon),
+                )
+                event[f"benchmark_forward_{horizon}d"] = benchmark_return
+                event[f"benchmark_forward_source_{horizon}d"] = source if benchmark_return is not None else ""
+                event[f"sector_forward_{horizon}d"] = sector_returns.get((str(row.get("sector", "")), horizon))
                 for delay in settings.entry_delay_trading_days:
                     delayed_date, delayed_price = _delayed_entry_indexed(
                         price_index, event["code"], as_of, int(delay)
@@ -965,3 +1037,54 @@ def walk_forward_dislocation_score_comparison(
                 "信頼区間が0以下となる再標本割合": at_or_below_zero,
             })
     return pd.DataFrame(output)
+
+
+def walk_forward_selection_diagnostics(events: pd.DataFrame, *, horizon_days: int) -> dict:
+    """Describe episode outcomes and control concentration without changing selection."""
+    import json
+
+    horizon = int(horizon_days)
+    episodes = _episode_first_occurrences(events.copy())
+    selected = _numeric(episodes, f"return_{horizon}d")
+    controls = _numeric(episodes, f"control_return_{horizon}d")
+    paired = selected.notna() & controls.notna()
+    frame = episodes.loc[paired].copy()
+    selected, controls = selected.loc[paired], controls.loc[paired]
+    rows = []
+    for label, values in (("候補", selected), ("類似非選択", controls)):
+        rows.append({
+            "区分": label, "比較件数": len(values),
+            "平均": values.mean() if len(values) else np.nan,
+            "中央値": values.median() if len(values) else np.nan,
+            "プラス率": (values > 0).mean() if len(values) else np.nan,
+            "上位5件を除く平均": values.sort_values(ascending=False).iloc[5:].mean() if len(values) > 5 else np.nan,
+        })
+    details = []
+    for _, event in frame.iterrows():
+        raw = event.get(f"control_details_{horizon}d")
+        try:
+            items = json.loads(raw) if isinstance(raw, str) else []
+        except (ValueError, TypeError):
+            items = []
+        for item in items:
+            details.append({"選定日": event.get("selection_date"), "候補コード": event.get("code"),
+                            "比較コード": item.get("code"), "比較範囲": item.get("scope"),
+                            "実績": item.get("return")})
+    detail_frame = pd.DataFrame(details)
+    concentration = pd.DataFrame()
+    if not detail_frame.empty:
+        concentration = (detail_frame.groupby("比較コード", dropna=False)
+                         .agg(使用回数=("比較コード", "size"), 平均実績=("実績", "mean"))
+                         .reset_index().sort_values("使用回数", ascending=False))
+    benchmarks = []
+    for label, col in (("TOPIX／代理ETF", f"benchmark_forward_{horizon}d"),
+                       ("業種中央値", f"sector_forward_{horizon}d")):
+        values = _numeric(episodes, col)
+        valid = _numeric(episodes, f"return_{horizon}d").notna() & values.notna()
+        stock = _numeric(episodes, f"return_{horizon}d").loc[valid]
+        base = values.loc[valid]
+        benchmarks.append({"比較先": label, "比較件数": int(valid.sum()),
+                           "候補平均": stock.mean(), "比較先平均": base.mean(),
+                           "差": (stock - base).mean()})
+    return {"summary": pd.DataFrame(rows), "controls": detail_frame,
+            "concentration": concentration, "benchmarks": pd.DataFrame(benchmarks)}
