@@ -29,3 +29,8 @@ APIクライアント更新、契約変更、取得エラー、90日経過、SBI
 - yfinance official repository/docs; unofficial Yahoo Finance access, research/display only.
 - Yahoo!ファイナンス日本版HTMLの自動取得は禁止されているため実装しない。
 - External quote is never persisted into J-Quants snapshots and is never an order source.
+
+## Pillow監査の一時対応（2026-12-28）
+
+- [公式アドバイザリ](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9): ImageMathの整数除算・剰余でプロセスが停止する可能性。13.1.0が修正版として記載されているが、確認時点のPyPI配布最新版は13.0.0。
+- [PyPI](https://pypi.org/project/pillow/): 13.0.0を確認。監査ではCVE-2026-137940のみ、13.0.0固定時かつ2027-01-15未満に限り例外とする。修正版公開後は固定版を更新し例外を削除する。

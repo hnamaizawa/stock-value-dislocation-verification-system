@@ -38,7 +38,7 @@ jobs:
           python -m pip install --no-deps -e .
 
       - name: Audit installed dependencies
-        run: python -m pip_audit --strict -r requirements-lock.txt
+        run: python scripts/audit_dependencies.py
 
       - name: Run pytest
         run: python -m pytest tests/
