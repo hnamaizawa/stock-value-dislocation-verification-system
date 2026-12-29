@@ -71,6 +71,7 @@ from value_dislocation.history_visuals import (
     security_return_bubbles,
 )
 from value_dislocation import __version__
+from value_dislocation.diagnostic_names import add_diagnostic_company_names, load_diagnostic_companies
 from value_dislocation.history_dates import history_date_bounds
 from value_dislocation.candidate_overview import (
     candidate_overview, candidate_sort_key, next_sort_state, sort_clickable_frame, sparkline_svg,
@@ -628,6 +629,11 @@ def _analysis_history_signature(start, end) -> tuple[tuple[str, int, int], ...]:
 
 def _evaluation_history_signature() -> tuple[str, int, int]:
     return _path_signature(ROOT / "data" / "history" / "evaluations" / "evaluations.csv.gz")
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _cached_diagnostic_companies(path_text: str, signature) -> pd.DataFrame:
+    return load_diagnostic_companies(Path(path_text))
 
 
 def _star_outcomes_signature() -> tuple[str, int, int]:
@@ -3430,7 +3436,10 @@ def _render_history_walk_forward() -> None:
         help="中央値、急騰銘柄への偏り、比較銘柄の内訳、市場・業種との差を表示します。",
     ):
         diagnostic = walk_forward_selection_diagnostics(events, horizon_days=int(comparison_horizon))
+        companies_path = ROOT / "data" / "curated" / "latest" / "companies.csv"
+        companies = _cached_diagnostic_companies(str(companies_path), _path_signature(companies_path))
         st.markdown("#### 平均を押し上げた銘柄と比較先の診断")
+        st.caption("会社名は現在の取得済み銘柄マスターを参照します。名称不明はマスターに該当銘柄がない場合などです。")
         shown = diagnostic["summary"].copy()
         for col in ["平均", "中央値", "プラス率", "上位5件を除く平均"]:
             shown[col] = pd.to_numeric(shown[col], errors="coerce") * 100
@@ -3440,20 +3449,20 @@ def _render_history_walk_forward() -> None:
         if not concentration.empty:
             shown = concentration.copy()
             shown["平均実績"] = pd.to_numeric(shown["平均実績"], errors="coerce") * 100
-            _analysis_dataframe(shown, width="stretch", hide_index=True)
+            _analysis_dataframe(add_diagnostic_company_names(shown, companies), width="stretch", hide_index=True)
             st.caption("比較銘柄の使用回数です。同じ銘柄が繰り返し使われているか確認できます。")
         top_controls = diagnostic["top_controls"].copy()
         if not top_controls.empty:
             st.markdown("##### 実績が高かった比較例 上位5件")
             top_controls["実績"] = pd.to_numeric(top_controls["実績"], errors="coerce") * 100
-            _analysis_dataframe(top_controls, width="stretch", hide_index=True)
+            _analysis_dataframe(add_diagnostic_company_names(top_controls, companies), width="stretch", hide_index=True)
             st.caption("比較銘柄ごとの実績（%）です。同じ銘柄が複数回含まれる場合があります。")
         details = diagnostic["controls"]
         if not details.empty:
             shown = details.copy()
             shown["実績"] = pd.to_numeric(shown["実績"], errors="coerce") * 100
             with st.expander("比較銘柄と選定範囲の内訳"):
-                _analysis_dataframe(shown, width="stretch", hide_index=True)
+                _analysis_dataframe(add_diagnostic_company_names(shown, companies), width="stretch", hide_index=True)
                 _analysis_dataframe(shown.groupby("比較範囲", dropna=False).size().reset_index(name="件数"), width="stretch", hide_index=True)
         shown = diagnostic["benchmarks"].copy()
         for col in ["候補平均", "比較先平均", "差"]:
