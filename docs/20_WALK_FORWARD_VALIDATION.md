@@ -191,3 +191,18 @@ rewriting `config/real_data.yaml`. Walk-Forward therefore overlays the last subm
 `_current_overrides()` when `screening_revision` is positive. If no screen conditions were
 submitted in that session, it uses the real configuration file and labels that source in
 the UI. The merged config is included in the result cache key.
+
+## v0.6.91: Comparing saved runs
+
+In History / Validation → Walk-Forward, open 「検証結果の差分診断（前回と今回を比較）」.
+Select two saved runs and press 「選んだ検証結果を比較」. The comparison lists
+configuration and data identifiers, replay dates, selected events, control codes,
+and outcome differences. Events are matched by selection date and security code.
+The comparison reads local files only; it does not rerun selection or fetch data.
+
+New runs retain their own local snapshot under `outputs/real/walk_forward_cache/runs/`.
+Older result caches can be compared when still present, but unrecorded settings or
+replay dates are shown as unknown. A data identifier based on file size and modification
+time is not proof that prices changed. If the earlier result was deleted or overwritten
+before it was saved, it cannot be reconstructed from this feature. Use the explicit
+recalculate option to record another run when needed.

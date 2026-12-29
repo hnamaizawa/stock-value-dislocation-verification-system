@@ -1,5 +1,9 @@
 # Current status
 
+## Version 0.6.91
+
+Walk-Forwardの実行結果と条件を保存し、2回分の差分を表示する。
+
 ## Version 0.6.90
 
 Walk-Forwardの◎☆通過段階・未達理由と、実績が高い比較例を表示する。候補条件は変更しない。
