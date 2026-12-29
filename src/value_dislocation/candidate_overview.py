@@ -85,3 +85,19 @@ def candidate_sort_key(strategy: str) -> str:
 def next_sort_state(current_field, ascending: bool, field: str) -> tuple[str, bool]:
     """A new column starts ascending; repeated clicks reverse its direction."""
     return field, not ascending if current_field == field else True
+
+
+def sort_clickable_frame(frame: pd.DataFrame, field, ascending: bool) -> pd.DataFrame:
+    """Sort only existing columns; keep missing values last in either direction."""
+    if frame.empty or not field or field not in frame.columns:
+        return frame.reset_index(drop=True)
+    series = frame[field]
+    numeric = pd.to_numeric(series, errors="coerce")
+    present = series.notna()
+    if bool(present.any()) and bool(numeric.loc[present].notna().all()):
+        values = numeric
+    else:
+        values = series.astype("string").str.casefold()
+    return frame.assign(_sort_value=values).sort_values(
+        "_sort_value", ascending=ascending, na_position="last", kind="mergesort"
+    ).drop(columns="_sort_value").reset_index(drop=True)

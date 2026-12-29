@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
+import logging
 import re
 
 import pandas as pd
@@ -216,8 +217,27 @@ def fetch_market_news(code: str, limit: int = 10, ticker_factory=None) -> list[M
     return items
 
 
+class _MissingFundamentalsFilter(logging.Filter):
+    """Hide yfinance's expected missing-fundamentals 404, retaining other errors."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return not (
+            "HTTP Error 404" in message
+            and "No fundamentals data found for symbol:" in message
+        )
+
+
+def _filter_missing_fundamentals_logs() -> None:
+    logger = logging.getLogger("yfinance")
+    if not any(isinstance(f, _MissingFundamentalsFilter) for f in logger.filters):
+        logger.addFilter(_MissingFundamentalsFilter())
+
+
 def fetch_analyst_snapshot(code: str, ticker_factory=None) -> AnalystSnapshot:
     """Return public Yahoo Finance analyst consensus when available."""
+    if ticker_factory is None:
+        _filter_missing_fundamentals_logs()
     ticker = _ticker_for_code(code, ticker_factory=ticker_factory)
     info: dict[str, Any] = {}
     try:
