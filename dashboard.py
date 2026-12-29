@@ -80,6 +80,7 @@ from value_dislocation.walkforward_audit import (
     compare_walk_forward_runs, list_comparison_runs, load_cache_metadata,
     load_comparison_run, make_run_metadata, preserve_legacy_cache, save_cache_metadata, save_run_snapshot,
 )
+from value_dislocation.walkforward_comparison_charts import build_walk_forward_diff_figures
 from value_dislocation.validation import (
     WalkForwardConfig,
     attribution_outcome_summary,
@@ -2859,6 +2860,18 @@ def _render_walk_forward_run_comparison() -> None:
         saved = st.session_state.get("wf_saved_run_diff")
         if saved and saved[:2] == (before, after):
             result = saved[2]
+            st.markdown("##### 2回の結果をグラフで比較")
+            try:
+                figures = build_walk_forward_diff_figures(result)
+            except ImportError:
+                st.info("グラフ表示にはPlotlyが必要です。表は引き続き確認できます。")
+            else:
+                chart_tabs = st.tabs(list(figures)) if figures else []
+                for tab, fig in zip(chart_tabs, figures.values()):
+                    with tab:
+                        st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
+                st.caption("候補の重なりは選定日と銘柄の組み合わせです。成績は各回の対象全体の平均です。"
+                           "選択効果の縦線は各回の95%信頼区間です。0をまたぐ場合、その回で候補が比較先を上回ったとは判断できません。")
             _analysis_dataframe(pd.DataFrame(
                 [{"項目": key, "件数": value} for key, value in result["counts"].items()]
             ), width="stretch", hide_index=True)

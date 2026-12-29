@@ -222,7 +222,8 @@ def compare_walk_forward_runs(before: pd.DataFrame, after: pd.DataFrame,
         b = walk_forward_summary(right, horizons=horizons).set_index("期間")
         for period in a.index:
             row = {"期間": period}
-            for col in ("確定エピソード数", "候補平均", "類似非選択平均", "選択効果"):
+            for col in ("確定エピソード数", "候補平均", "類似非選択平均", "選択効果",
+                        "選択効果95%区間下限", "選択効果95%区間上限"):
                 factor = 1 if col == "確定エピソード数" else 100
                 row[col + "_前回"] = a.loc[period, col] * factor if pd.notna(a.loc[period, col]) else None
                 row[col + "_今回"] = b.loc[period, col] * factor if pd.notna(b.loc[period, col]) else None

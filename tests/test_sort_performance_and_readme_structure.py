@@ -29,10 +29,11 @@ def test_readme_has_single_top_level_version_history_in_descending_order():
     readme = Path("README.md").read_text(encoding="utf-8")
     lines = readme.splitlines()
     assert lines[0] == "# Stock Value Dislocation Verification System"
-    assert lines[2] == "Version: **0.6.91**"
+    assert lines[2] == "Version: **0.6.92**"
     assert readme.count("## 開発履歴（新しい順）") == 1
     assert "Version: **0.6.51**" not in readme
     versions = [
+        "### v0.6.92 Walk-Forward差分診断グラフ",
         "### v0.6.91 Walk-Forward検証結果の差分診断",
         "### v0.6.90 Walk-Forward判定理由の診断",
         "### v0.6.89 Walk-Forward比較の詳細診断",

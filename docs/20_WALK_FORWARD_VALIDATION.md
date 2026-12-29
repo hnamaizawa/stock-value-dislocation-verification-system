@@ -192,6 +192,12 @@ rewriting `config/real_data.yaml`. Walk-Forward therefore overlays the last subm
 submitted in that session, it uses the real configuration file and labels that source in
 the UI. The merged config is included in the result cache key.
 
+## v0.6.92: Comparison charts
+
+After comparing two saved runs, use the tabs to view event overlap, period returns,
+and selection effects with each run's 95% confidence interval. Missing values are
+not treated as zero. The intervals describe each run, not the difference between runs.
+
 ## v0.6.91: Comparing saved runs
 
 In History / Validation → Walk-Forward, open 「検証結果の差分診断（前回と今回を比較）」.

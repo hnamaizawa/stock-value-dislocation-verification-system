@@ -1,5 +1,9 @@
 # Current status
 
+## Version 0.6.92
+
+Walk-Forward差分診断に候補の重なり、平均、選択効果のグラフを追加。
+
 ## Version 0.6.91
 
 Walk-Forwardの実行結果と条件を保存し、2回分の差分を表示する。
