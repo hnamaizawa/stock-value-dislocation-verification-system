@@ -71,8 +71,9 @@ from value_dislocation.history_visuals import (
     security_return_bubbles,
 )
 from value_dislocation import __version__
+from value_dislocation.history_dates import history_date_bounds
 from value_dislocation.candidate_overview import (
-    candidate_overview, candidate_sort_key, next_sort_state, sparkline_svg,
+    candidate_overview, candidate_sort_key, next_sort_state, sort_clickable_frame, sparkline_svg,
 )
 from value_dislocation.walkforward_cache import (
     load_walk_forward_result,
@@ -607,6 +608,7 @@ def _path_signature(path: Path) -> tuple[str, int, int]:
 
 
 def _analysis_history_signature(start, end) -> tuple[tuple[str, int, int], ...]:
+    start, end = history_date_bounds(start, end)
     folder = ROOT / "data" / "history" / "analysis"
     if not folder.exists():
         return tuple()
@@ -1214,26 +1216,9 @@ def _stock_detail_new_tab_url(code: str) -> str:
 
 def _sorted_clickable_table_frame(frame: pd.DataFrame, key: str) -> pd.DataFrame:
     """Sort a custom clickable table using state set by its header buttons."""
-    if frame.empty:
-        return frame.reset_index(drop=True)
     sort_column = st.session_state.get(f"{key}_sort_column")
-    if not sort_column or sort_column not in frame.columns:
-        return frame.reset_index(drop=True)
     ascending = bool(st.session_state.get(f"{key}_sort_ascending", True))
-    series = frame[sort_column]
-    non_null = series.notna()
-    numeric = pd.to_numeric(series, errors="coerce")
-    if bool(non_null.any()) and bool(numeric.loc[non_null].notna().all()):
-        sort_key = lambda values: pd.to_numeric(values, errors="coerce")
-    else:
-        sort_key = lambda values: values.astype("string").str.casefold()
-    return frame.sort_values(
-        sort_column,
-        ascending=ascending,
-        na_position="last",
-        kind="mergesort",
-        key=sort_key,
-    ).reset_index(drop=True)
+    return sort_clickable_frame(frame, sort_column, ascending)
 
 
 def _toggle_sort_state(key: str, field: str) -> None:
@@ -1251,18 +1236,17 @@ def _sortable_header_button(container, label: str, field: str, key: str) -> None
     """Render a table header that toggles ascending/descending sort."""
     active_field = st.session_state.get(f"{key}_sort_column")
     active_ascending = bool(st.session_state.get(f"{key}_sort_ascending", True))
-    if active_field == field:
-        marker = " ▲" if active_ascending else " ▼"
-    else:
-        marker = " ↕"
     container.button(
-        f"{label}{marker}",
+        f"{label} ↕",
         key=f"{key}_sort_header_{field}",
         width="stretch",
         help=f"{_analysis_help(field, _analysis_help(label))} クリックで昇順／降順を切り替えます。",
         on_click=_toggle_sort_state,
         args=(key, field),
     )
+    # Keep the button label stable across reruns, including older Streamlit versions.
+    if active_field == field:
+        container.caption("▲ 昇順" if active_ascending else "▼ 降順")
 
 
 def _render_history_stock_buttons(
@@ -2393,10 +2377,13 @@ def _render_history_daily(evaluation_signature) -> None:
     )
     query = c2.text_input("銘柄コード・企業名", value="", key="history_query", help="保存済み履歴を銘柄コードまたは企業名の一部で絞り込みます。")
     selected_only = c3.checkbox("定量候補だけ表示（selected_for_review）", value=True, key="history_selected_only", help=_analysis_help("selected_for_review"))
-    if isinstance(period, (tuple, list)) and len(period) == 2:
-        start, end = period
-    else:
-        start = end = period
+    if isinstance(period, (tuple, list)) and len(period) < 2:
+        st.info("期間の終了日を選択してください。")
+        return
+    start, end = history_date_bounds(period) if isinstance(period, (tuple, list)) else history_date_bounds(period, period)
+    if start is None or end is None:
+        st.info("開始日と終了日を選択してください。")
+        return
 
     final_options = ["◎☆", "◎", "○", "△", "×", "未評価", "対象外"]
     selected_final = c4.multiselect("当日の最終評価", final_options, default=final_options, key="history_final_evaluation", help=_analysis_help("final_evaluation"))
