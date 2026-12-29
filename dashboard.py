@@ -71,6 +71,9 @@ from value_dislocation.history_visuals import (
     security_return_bubbles,
 )
 from value_dislocation import __version__
+from value_dislocation.candidate_overview import (
+    candidate_overview, candidate_sort_key, next_sort_state, sparkline_svg,
+)
 from value_dislocation.walkforward_cache import (
     load_walk_forward_result,
     save_walk_forward_result,
@@ -1184,6 +1187,13 @@ def _bundle_or_none() -> dict | None:
         return None
 
 
+@st.cache_data(show_spinner=False, max_entries=4)
+def _cached_candidate_overview(manifest_mtime_ns: int, candidates: pd.DataFrame) -> dict:
+    """Reuse local overview calculations without hashing the full price history."""
+    bundle = _load_bundle(manifest_mtime_ns)
+    return candidate_overview(bundle["data"]["prices"], candidates, bundle["as_of"])
+
+
 def _open_stock_detail(code: str) -> None:
     """Navigate in the current tab and preselect the requested code."""
     normalized = display_tse_code(str(code))
@@ -1230,11 +1240,11 @@ def _toggle_sort_state(key: str, field: str) -> None:
     """Update sort state before Streamlit reruns the table fragment."""
     column_state = f"{key}_sort_column"
     ascending_state = f"{key}_sort_ascending"
-    if st.session_state.get(column_state) == field:
-        st.session_state[ascending_state] = not bool(st.session_state.get(ascending_state, True))
-    else:
-        st.session_state[column_state] = field
-        st.session_state[ascending_state] = True
+    selected, ascending = next_sort_state(
+        st.session_state.get(column_state), bool(st.session_state.get(ascending_state, True)), field
+    )
+    st.session_state[column_state] = selected
+    st.session_state[ascending_state] = ascending
 
 
 def _sortable_header_button(container, label: str, field: str, key: str) -> None:
@@ -1369,17 +1379,23 @@ def _render_clickable_candidates(shortlist: pd.DataFrame) -> None:
 @st.fragment
 def _render_unified_candidate_table(result: pd.DataFrame, *, active_mode: bool) -> None:
     """Render the sortable unified-candidate table without rerunning Yahoo analysis."""
-    display_result = _sorted_clickable_table_frame(result, "unified_candidates")
-    header = st.columns([1.15, 1.0, 2.4, 0.8, 1.0, 1.0, 1.6, 1.6, 1.35])
+    sort_key = candidate_sort_key("active_trading" if active_mode else "value_dislocation")
+    display_result = _sorted_clickable_table_frame(result, sort_key)
+    widths = [1.35, 0.85, 1.8, 0.7, 0.9, 1.25, 1.25, 1.25, 1.1, 2.2]
+    header = st.columns(widths)
     unified_headers = [
         ("評価", "直感判定"), ("コード", "コード"), ("企業名", "企業名"),
-        ("スコア", "定量スコア"), ("分析終値", "分析終値"), ("最新株価", "最新株価"),
-        ("最新判定", "最新判定"), ("変化", "変化"), ("仮説警告", "仮説警告"),
+        ("スコア", "定量スコア"), ("分析終値", "分析終値"), ("分析日足の判定", "一覧判定"),
+        ("60日株価", "一覧チャート"), ("トレンド", "一覧トレンド"),
+        ("仮説警告", "仮説警告"), ("気になる材料", "一覧注意"),
     ]
     for col, (label, field) in zip(header, unified_headers):
-        _sortable_header_button(col, label, field, "unified_candidates")
+        if field == "一覧チャート":
+            col.write(label)
+        else:
+            _sortable_header_button(col, label, field, sort_key)
     for _, item in display_result.iterrows():
-        cols = st.columns([1.15, 1.0, 2.4, 0.8, 1.0, 1.0, 1.6, 1.6, 1.35])
+        cols = st.columns(widths)
         cols[0].write(str(item["直感判定"]))
         raw_code = str(item["raw_code"])
         stock_url = _stock_detail_new_tab_url(raw_code)
@@ -1397,11 +1413,17 @@ def _render_unified_candidate_table(result: pd.DataFrame, *, active_mode: bool) 
         )
         cols[3].write(_format_number(item.get("定量スコア"), 1))
         cols[4].write(f"¥{_format_number(item.get('分析終値'))}")
-        cols[5].write("-" if pd.isna(item.get("最新株価")) else f"¥{_format_number(item.get('最新株価'), 1)}")
-        cols[6].write(str(item["最新判定"]))
-        cols[7].write(str(item["変化"]))
+        cols[5].write(str(item.get("一覧判定", "データ不足")))
+        spark = sparkline_svg(item.get("_overview_spark", ()))
+        if spark:
+            cols[6].image(spark, width=120)
+        else:
+            cols[6].write("履歴不足")
+        cols[7].write(str(item.get("一覧トレンド", "データ不足")))
         cols[8].write(str(item["仮説警告"]))
+        cols[9].write(str(item.get("一覧注意", "")) or "記録なし")
         with st.expander(f"詳細: {item['コード']} {item['企業名']}", expanded=False):
+            st.caption(f"分析日足の最終日: {item.get('一覧日付', '不明')}。最新外部判定: {item['直感判定']} / {item['最新判定']}")
             detail_cols = st.columns(4)
             detail_cols[0].metric("約3カ月前", str(item["約3カ月前"]))
             detail_cols[1].metric("下降脱出", str(item["下降脱出"]))
@@ -1409,7 +1431,7 @@ def _render_unified_candidate_table(result: pd.DataFrame, *, active_mode: bool) 
                 detail_cols[2].metric("最新60日ボラ", "-" if pd.isna(item.get("最新60日ボラ")) else f"{float(item['最新60日ボラ']):.1f}%")
                 detail_cols[3].metric("最新20日値幅", "-" if pd.isna(item.get("最新20日値幅")) else f"{float(item['最新20日値幅']):.1f}%")
             st.caption(str(item["判断メモ"]))
-    st.caption("Yahoo Finance系の最新情報は候補抽出スコア自体には混入しません。SBI証券の現在値・板・最新開示で最終確認してください。")
+    st.caption("一覧判定と60日チャートは取得済みの分析日足に基づきます。最新外部判定は更新ボタン実行後に詳細で確認できます。損失を防ぐ保証はありません。SBI証券の現在値・板・最新開示で最終確認してください。")
 
 def _render_latest_candidate_trends(score_passed: pd.DataFrame, *, star_only: bool = False, analysis_as_of=None) -> pd.DataFrame:
     """Render one unified candidate list with quantitative and latest-trend data.
@@ -1437,7 +1459,8 @@ def _render_latest_candidate_trends(score_passed: pd.DataFrame, *, star_only: bo
         help="このボタンを押したときだけ、候補銘柄の最新日足をYahoo Finance系から取得します。抽出条件を適用しただけでは取得しません。",
     )
     st.caption("条件の再計算では外部データを取得しません。最新トレンドを更新したい場合だけ上のボタンを押してください。")
-    previous_trend_rows = st.session_state.get("latest_candidate_trend_rows", {})
+    trend_state_key = "latest_candidate_trend_rows_active" if active_mode else "latest_candidate_trend_rows_value"
+    previous_trend_rows = st.session_state.get(trend_state_key, {})
 
     rows: list[dict] = []
     total = len(score_passed)
@@ -1604,7 +1627,7 @@ def _render_latest_candidate_trends(score_passed: pd.DataFrame, *, star_only: bo
         )
 
     if refresh_latest:
-        st.session_state["latest_candidate_trend_rows"] = {
+        st.session_state[trend_state_key] = {
             str(row.get("raw_code", "")): row
             for row in all_result.to_dict(orient="records")
         }
@@ -1639,6 +1662,17 @@ def _render_latest_candidate_trends(score_passed: pd.DataFrame, *, star_only: bo
             st.info(f"☆限定表示: {star_count:,} 銘柄 / 統合候補 {total:,} 銘柄")
     else:
         result = all_result
+
+    manifest_path = ROOT / "data" / "curated" / "latest" / "manifest.json"
+    overview = _cached_candidate_overview(manifest_path.stat().st_mtime_ns, score_passed)
+    result = result.copy()
+    result["一覧判定"] = result["raw_code"].map(lambda c: overview.get(str(c), {}).get("badge", "データ不足"))
+    result["一覧トレンド"] = result["raw_code"].map(lambda c: overview.get(str(c), {}).get("trend", "データ不足"))
+    result["一覧日付"] = result["raw_code"].map(lambda c: overview.get(str(c), {}).get("date", "不明"))
+    result["_overview_spark"] = result["raw_code"].map(lambda c: overview.get(str(c), {}).get("spark", ()))
+    result["一覧注意"] = result["raw_code"].map(
+        lambda c: " / ".join(overview.get(str(c), {}).get("warnings", ())) or "記録なし"
+    )
 
     count_cols = st.columns(4)
     count_cols[0].metric(target_label, f"{total:,}", help="定量スコアを通過し、最新トレンド再確認の対象になった銘柄数です。")
