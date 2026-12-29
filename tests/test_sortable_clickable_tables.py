@@ -8,8 +8,9 @@ def test_clickable_tables_restore_column_header_sorting():
     assert "クリックで昇順／降順を切り替えます。" in text
     assert 'marker = " ▲" if active_ascending else " ▼"' in text
     assert 'marker = " ↕"' in text
-    assert '_sorted_clickable_table_frame(result, "unified_candidates")' in text
-    assert '_sortable_header_button(col, label, field, "unified_candidates")' in text
+    assert '_sorted_clickable_table_frame(result, sort_key)' in text
+    assert '_sortable_header_button(col, label, field, sort_key)' in text
+    assert 'candidate_sort_key("active_trading" if active_mode else "value_dislocation")' in text
     assert '_sorted_clickable_table_frame(shortlist, "clickable_candidates")' in text
 
 
