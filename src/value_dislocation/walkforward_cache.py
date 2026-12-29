@@ -31,6 +31,7 @@ def walk_forward_cache_key(
             "spacing_trading_days": int(settings.spacing_trading_days),
             "controls_per_event": int(settings.controls_per_event),
             "minimum_history_trading_days": int(settings.minimum_history_trading_days),
+            "entry_delay_trading_days": list(settings.entry_delay_trading_days),
         },
         "horizons": [int(value) for value in horizons],
         "app_version": str(app_version),

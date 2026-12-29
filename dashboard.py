@@ -76,6 +76,11 @@ from value_dislocation.walkforward_cache import (
     save_walk_forward_result,
     walk_forward_cache_key,
 )
+from value_dislocation.walkforward_audit import (
+    compare_walk_forward_runs, list_comparison_runs, load_cache_metadata,
+    load_comparison_run, make_run_metadata, preserve_legacy_cache, save_cache_metadata, save_run_snapshot,
+)
+from value_dislocation.walkforward_comparison_charts import build_walk_forward_diff_figures
 from value_dislocation.validation import (
     WalkForwardConfig,
     attribution_outcome_summary,
@@ -2823,6 +2828,66 @@ def _cached_walk_forward_prices(root_text: str, data_signature: str) -> pd.DataF
     return load_curated_latest(Path(root_text))["prices"]
 
 
+def _render_walk_forward_run_comparison() -> None:
+    with st.expander("検証結果の差分診断（前回と今回を比較）"):
+        st.caption("保存済みの結果だけを比較します。旧結果の記録がない項目は不明と表示します。")
+        runs = list_comparison_runs(WALK_FORWARD_CACHE)
+        if len(runs) < 2:
+            st.info("比較には保存結果が2件必要です。旧キャッシュが残っていない場合、次回以降の実行結果が保存されます。")
+            return
+        by_id = {row["id"]: row for row in runs}
+        ids = list(by_id)
+
+        def label(ref: str) -> str:
+            row = by_id[ref]
+            meta = row["metadata"]
+            stamp = meta.get("generated_at") or meta.get("archived_at") or "日時不明"
+            return f"{stamp} / v{meta.get('app_version', '不明')} / {ref.split(':')[1][:8]}"
+
+        before = st.selectbox("前回の結果", ids, index=1, format_func=label, key="wf_diff_before")
+        after = st.selectbox("今回の結果", ids, index=0, format_func=label, key="wf_diff_after")
+        if before == after:
+            st.info("異なる2件を選んでください。")
+        elif st.button("選んだ検証結果を比較", key="wf_compare_saved_runs"):
+            try:
+                left, lm = load_comparison_run(WALK_FORWARD_CACHE, before)
+                right, rm = load_comparison_run(WALK_FORWARD_CACHE, after)
+                result = compare_walk_forward_runs(left, right, lm, rm)
+                st.session_state["wf_saved_run_diff"] = (before, after, result)
+            except (OSError, ValueError, KeyError) as exc:
+                st.warning(f"保存結果を比較できませんでした: {exc}")
+                st.session_state.pop("wf_saved_run_diff", None)
+        saved = st.session_state.get("wf_saved_run_diff")
+        if saved and saved[:2] == (before, after):
+            result = saved[2]
+            st.markdown("##### 2回の結果をグラフで比較")
+            try:
+                figures = build_walk_forward_diff_figures(result)
+            except ImportError:
+                st.info("グラフ表示にはPlotlyが必要です。表は引き続き確認できます。")
+            else:
+                chart_tabs = st.tabs(list(figures)) if figures else []
+                for tab, fig in zip(chart_tabs, figures.values()):
+                    with tab:
+                        st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
+                st.caption("候補の重なりは選定日と銘柄の組み合わせです。成績は各回の対象全体の平均です。"
+                           "選択効果の縦線は各回の95%信頼区間です。0をまたぐ場合、その回で候補が比較先を上回ったとは判断できません。")
+            _analysis_dataframe(pd.DataFrame(
+                [{"項目": key, "件数": value} for key, value in result["counts"].items()]
+            ), width="stretch", hide_index=True)
+            st.markdown("##### 条件・データ・再現日の違い")
+            _analysis_dataframe(result["metadata"], width="stretch", hide_index=True)
+            st.caption("データ識別子はファイルのサイズと更新時刻に基づきます。違いだけで価格の変更とは断定できません。")
+            st.markdown("##### 評価期間ごとの成績")
+            _analysis_dataframe(result["summary"], width="stretch", hide_index=True)
+            st.caption("平均は%、選択効果はポイントです。比較対象の構成が違う場合があります。")
+            st.markdown("##### 選定日ごとの違い")
+            _analysis_dataframe(result["dates"], width="stretch", hide_index=True)
+            st.markdown("##### 銘柄と比較先の違い")
+            _analysis_dataframe(result["details"], width="stretch", hide_index=True)
+            st.caption("候補イベントは選定日と銘柄コードで照合します。片側だけの行は、その日に選定されなかったか再現日が異なる可能性があります。")
+
+
 def _render_history_walk_forward() -> None:
     st.markdown("### Walk-Forward過去検証")
     st.caption(
@@ -3012,9 +3077,10 @@ def _render_history_walk_forward() -> None:
                 horizons=horizons,
                 app_version=__version__,
             )
-            events = None if force_recalculate else load_walk_forward_result(
-                WALK_FORWARD_CACHE, cache_key
-            )
+            cached_events = load_walk_forward_result(WALK_FORWARD_CACHE, cache_key)
+            if cached_events is not None and not load_cache_metadata(WALK_FORWARD_CACHE, cache_key):
+                preserve_legacy_cache(WALK_FORWARD_CACHE, cached_events, cache_key)
+            events = None if force_recalculate else cached_events
             # Empty result caches predate rejection diagnostics. Replaying is cheap
             # because point-in-time feature snapshots are cached separately.
             if events is not None and events.empty:
@@ -3050,7 +3116,16 @@ def _render_history_walk_forward() -> None:
                         historical_masters=historical_masters,
                         diagnostics=walk_forward_diagnostics,
                     )
+                    manifest = data.get("manifest", {})
+                    metadata = make_run_metadata(
+                        config=cfg, settings=settings, horizons=horizons,
+                        data_signature=data_signature, app_version=__version__, cache_key=cache_key,
+                        data_cutoff_at=manifest.get("data_cutoff_at"),
+                        source_snapshot=manifest.get("run_id"), diagnostics=walk_forward_diagnostics,
+                    )
+                    save_run_snapshot(WALK_FORWARD_CACHE, events, metadata)
                     save_walk_forward_result(WALK_FORWARD_CACHE, cache_key, events)
+                    save_cache_metadata(WALK_FORWARD_CACHE, cache_key, metadata)
                     st.session_state["walk_forward_validation_events"] = events
                     st.session_state["walk_forward_validation_horizons"] = horizons
                 progress_bar.progress(1.0)
@@ -3216,6 +3291,7 @@ def _render_history_walk_forward() -> None:
         _analysis_dataframe(score_display, width="stretch", hide_index=True)
         st.caption("選択効果の95%範囲が0をまたぐ場合、候補側が良かったとは判断できません。再標本割合はこの検証データ内のばらつきの目安で、将来の成功確率ではありません。確定件数はエピソード数と延べ件数を併記しています。")
 
+    _render_walk_forward_run_comparison()
     events = st.session_state.get("walk_forward_validation_events")
     if not isinstance(events, pd.DataFrame) or events.empty:
         if not st.session_state.get("walk_forward_validation_attempted", False):
