@@ -1,5 +1,9 @@
 # Current status
 
+## Version 0.6.95
+
+Walk-Forwardの診断表に候補と比較先の会社名を表示する。
+
 ## Version 0.6.94
 
 履歴の日付範囲とソート表示を修正し、企業情報なしのYahooログを限定的に抑制する。
