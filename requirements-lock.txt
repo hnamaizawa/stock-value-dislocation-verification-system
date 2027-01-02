@@ -8,9 +8,9 @@ altair==6.4.0
     # via streamlit
 annotated-doc==0.0.7
     # via typer
-annotated-types==0.8.0
+annotated-types==0.9.0
     # via pydantic
-anyio==4.16.0
+anyio==4.17.0
     # via
     #   starlette
     #   streamlit
@@ -38,7 +38,7 @@ click==8.5.1
     # via
     #   streamlit
     #   uvicorn
-curl-cffi==0.17.1
+curl-cffi==0.18.0
     # via yfinance
 cyclonedx-python-lib==11.14.0
     # via pip-audit
@@ -60,7 +60,7 @@ jinja2==3.1.6
     # via
     #   altair
     #   pydeck
-jquants-api-client==2.8.0
+jquants-api-client==2.8.1
     # via stock-value-dislocation-verification-system (pyproject.toml)
 jsonschema==4.26.0
     # via altair
@@ -108,7 +108,7 @@ pandas==3.1.2
     #   stock-value-dislocation-verification-system (pyproject.toml)
     #   streamlit
     #   yfinance
-peewee==4.5.4
+peewee==4.5.5
     # via yfinance
 pillow==13.0.0
     # via
@@ -124,7 +124,7 @@ platformdirs==4.16.0
     # via
     #   pip-audit
     #   yfinance
-plotly==7.2.0
+plotly==7.3.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
 pluggy==1.7.0
     # via pytest
@@ -134,7 +134,7 @@ protobuf==7.37.1
     #   yfinance
 py-serializable==2.2.0
     # via cyclonedx-python-lib
-pyarrow==26.0.1
+pyarrow==27.0.0
     # via
     #   stock-value-dislocation-verification-system (pyproject.toml)
     #   streamlit
@@ -154,11 +154,11 @@ pyparsing==3.3.4
     # via pip-requirements-parser
 pytest==9.2.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
-python-dateutil==3.0.0
+python-dateutil==4.0.0
     # via
     #   pandas
     #   stock-value-dislocation-verification-system (pyproject.toml)
-python-dotenv==1.2.4
+python-dotenv==1.2.5
     # via stock-value-dislocation-verification-system (pyproject.toml)
 python-multipart==0.0.37
     # via streamlit
@@ -208,7 +208,7 @@ tomli==2.5.0
     # via pip-audit
 tomli-w==1.2.0
     # via pip-audit
-typer==0.29.5
+typer==0.33.0
     # via stock-value-dislocation-verification-system (pyproject.toml)
 typing-extensions==4.16.0
     # via
